@@ -8,7 +8,7 @@ use defmt::unwrap;
 use defmt_rtt as _;
 use embassy_executor::Spawner;
 #[cfg(feature = "nrf54l")]
-use embassy_nrf::cracen;
+use embassy_nrf::crypto;
 use embassy_nrf::gpio::{Level, Output, OutputDrive};
 use embassy_nrf::mode::Blocking;
 use embassy_nrf::{bind_interrupts, config, pac};
@@ -22,7 +22,7 @@ use sdc::vendor::ZephyrWriteBdAddr;
 use static_cell::StaticCell;
 
 #[cfg(feature = "nrf54l")]
-type Rng = cracen::Cracen<'static, Blocking>;
+type Rng = crypto::rng::Rng<'static, Blocking>;
 
 #[cfg(feature = "nrf52")]
 type Rng = rng::Rng<'static, Blocking>;
@@ -148,7 +148,7 @@ async fn main(spawner: Spawner) {
     );
 
     #[cfg(feature = "nrf54l")]
-    let mut rng = cracen::Cracen::new_blocking(p.CRACEN);
+    let mut rng = crypto::rng::Rng::new_blocking(p.CRYPTO_RNG);
 
     #[cfg(feature = "nrf52")]
     let mut rng = rng::Rng::new_blocking(p.RNG);

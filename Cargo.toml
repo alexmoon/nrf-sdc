@@ -21,6 +21,17 @@ opt-level = 'z'
 overflow-checks = false
 
 [patch.crates-io]
+# embassy-sync with the mutex-traits raw mutex traits is not released yet.
+embassy-embedded-hal = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-executor = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-futures = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-hal-internal = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-nrf = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-sync = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-time = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-time-driver = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-time-queue-utils = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
+embassy-usb-driver = { git = "https://github.com/embassy-rs/embassy", rev = "6c336dce4a3b693f58a768378b6b860ffb25869d" }
 #embassy-executor = { path = "../embassy/embassy-executor" }
 #embassy-nrf = {path = "../embassy/embassy-nrf"}
 #embassy-sync = {path = "../embassy/embassy-sync"}
