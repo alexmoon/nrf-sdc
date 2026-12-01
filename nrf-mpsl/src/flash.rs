@@ -4,7 +4,7 @@ use core::future::poll_fn;
 use core::mem::MaybeUninit;
 use core::ops::ControlFlow;
 use core::slice;
-use core::sync::atomic::{compiler_fence, AtomicBool, Ordering};
+use core::sync::atomic::{compiler_fence, Ordering};
 use core::task::Poll;
 
 use cortex_m::peripheral::NVIC;
@@ -19,7 +19,7 @@ use embassy_nrf::peripherals::NVMC;
 #[cfg(feature = "nrf54l-s")]
 use embassy_nrf::peripherals::RRAMC;
 use embassy_nrf::{pac, Peri};
-use embassy_sync::blocking_mutex::raw::{ConstInit, ScopedRawMutex};
+use embassy_sync::blocking_mutex::raw::RawMutex;
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::waitqueue::WakerRegistration;
 use embedded_storage::nor_flash::{ErrorType, NorFlashError, NorFlashErrorKind};
@@ -59,21 +59,12 @@ fn unmask_timeslot_interrupts(enabled: [bool; TIMESLOT_INTERRUPTS.len()]) {
     }
 }
 
-// A custom raw mutex that masks only the MPSL interrupts the timeslot signals run in, so the
-// other interrupts keep running.
-struct TimeslotRawMutex {
-    // Only written while the timeslot interrupts are masked.
-    locked: AtomicBool,
-}
-
-impl ConstInit for TimeslotRawMutex {
-    const INIT: Self = TimeslotRawMutex {
-        locked: AtomicBool::new(false),
-    };
-}
-
-unsafe impl ScopedRawMutex for TimeslotRawMutex {
-    fn try_with_lock<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
+// A custom RawMutex implementation that masks only the MPSL interrupts the timeslot signals
+// run in, so the other interrupts keep running.
+struct TimeslotRawMutex;
+unsafe impl RawMutex for TimeslotRawMutex {
+    const INIT: Self = TimeslotRawMutex;
+    fn lock<R>(&self, f: impl FnOnce() -> R) -> R {
         let enabled = mask_timeslot_interrupts();
         // Per Arm DAI0321A section 4.6:
         // > if it is necessary to ensure an interrupt will not be triggered after disabling it in the NVIC,
@@ -81,27 +72,10 @@ unsafe impl ScopedRawMutex for TimeslotRawMutex {
         cortex_m::asm::dsb();
         cortex_m::asm::isb();
         compiler_fence(Ordering::SeqCst);
-        let r = if self.locked.swap(true, Ordering::Relaxed) {
-            None
-        } else {
-            let r = f();
-            self.locked.store(false, Ordering::Relaxed);
-            Some(r)
-        };
+        let r = f();
         compiler_fence(Ordering::SeqCst);
         unmask_timeslot_interrupts(enabled);
         r
-    }
-
-    fn with_lock<R>(&self, f: impl FnOnce() -> R) -> R {
-        match self.try_with_lock(f) {
-            Some(r) => r,
-            None => panic!("TimeslotRawMutex locked reentrantly"),
-        }
-    }
-
-    fn is_locked(&self) -> bool {
-        self.locked.load(Ordering::Relaxed)
     }
 }
 
