@@ -17,7 +17,7 @@ use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::signal::Signal;
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_io::ErrorType;
-use nrf_mpsl::MultiprotocolServiceLayer;
+use nrf_mpsl::{sev, MultiprotocolServiceLayer};
 use rand_core::CryptoRng;
 use raw::{
     sdc_cfg_adv_buffer_cfg_t, sdc_cfg_buffer_cfg_t, sdc_cfg_buffer_count_t, sdc_cfg_role_count_t, sdc_cfg_t,
@@ -844,6 +844,8 @@ pub struct SoftdeviceController<'d> {
 impl Drop for SoftdeviceController<'_> {
     fn drop(&mut self) {
         unsafe { raw::sdc_disable() };
+        // `sdc_disable` may execute WFE while stopping active radio roles, clearing the event register.
+        sev();
         SDC_RNG.store(core::ptr::null_mut(), Ordering::Release);
     }
 }
@@ -884,6 +886,8 @@ impl<'d> SoftdeviceController<'d> {
         let mut msg_type: raw::sdc_hci_msg_type_t = 0;
 
         let ret = unsafe { raw::sdc_hci_get(buf.as_mut_ptr(), (&mut msg_type) as *mut _ as *mut u8) };
+        // `sdc_hci_get` may execute WFE internally, clearing the event register.
+        sev();
         RetVal::from(ret).to_result()?;
         let kind = match msg_type {
             raw::SDC_HCI_MSG_TYPE_DATA => bt_hci::PacketKind::AclData,
@@ -936,7 +940,10 @@ impl<'d> SoftdeviceController<'d> {
 
     #[inline(always)]
     unsafe fn raw_cmd(&self, f: unsafe extern "C" fn() -> u8) -> Result<(), bt_hci::param::Error> {
-        bt_hci::param::Status::from(f()).to_result()
+        let ret = f();
+        // SDC HCI commands may execute WFE internally, clearing the event register.
+        sev();
+        bt_hci::param::Status::from(ret).to_result()
     }
 
     #[inline(always)]
@@ -946,7 +953,10 @@ impl<'d> SoftdeviceController<'d> {
         params: &P1,
     ) -> Result<(), bt_hci::param::Error> {
         debug_assert_eq!(core::mem::size_of::<P1>(), core::mem::size_of::<P2>());
-        bt_hci::param::Status::from(f(params.as_hci_bytes().as_ptr() as *const _)).to_result()
+        let ret = f(params.as_hci_bytes().as_ptr() as *const _);
+        // SDC HCI commands may execute WFE internally, clearing the event register.
+        sev();
+        bt_hci::param::Status::from(ret).to_result()
     }
 
     #[inline(always)]
@@ -956,7 +966,10 @@ impl<'d> SoftdeviceController<'d> {
     ) -> Result<R1, bt_hci::param::Error> {
         debug_assert_eq!(core::mem::size_of::<R1>(), core::mem::size_of::<R2>());
         let mut out = core::mem::zeroed();
-        bt_hci::param::Status::from(f(&mut out)).to_result()?;
+        let ret = f(&mut out);
+        // SDC HCI commands may execute WFE internally, clearing the event register.
+        sev();
+        bt_hci::param::Status::from(ret).to_result()?;
         Ok(unwrap!(R1::from_hci_bytes_complete(bytes_of(&out))))
     }
 
@@ -970,7 +983,10 @@ impl<'d> SoftdeviceController<'d> {
         debug_assert_eq!(core::mem::size_of::<R1>(), core::mem::size_of::<R2>());
 
         let mut out = core::mem::zeroed();
-        bt_hci::param::Status::from(f(params.as_hci_bytes().as_ptr() as *const _, &mut out)).to_result()?;
+        let ret = f(params.as_hci_bytes().as_ptr() as *const _, &mut out);
+        // SDC HCI commands may execute WFE internally, clearing the event register.
+        sev();
+        bt_hci::param::Status::from(ret).to_result()?;
         Ok(unwrap!(R1::from_hci_bytes_complete(bytes_of(&out))))
     }
 
@@ -1264,6 +1280,7 @@ mod le {
     use bt_hci::controller::{ControllerCmdAsync, ControllerCmdSync};
     use bt_hci::param::{AdvHandle, AdvSet, ConnHandle, InitiatingPhy, ScanningPhy, SyncHandle};
     use bt_hci::{FromHciBytes, WriteHci};
+    use nrf_mpsl::sev;
 
     use crate::raw;
 
@@ -1406,6 +1423,8 @@ mod le {
             let mut buf = [0; N];
             unwrap!(cmd.params().write_hci(buf.as_mut_slice()));
             let ret = unsafe { raw::sdc_hci_cmd_le_set_ext_adv_enable(buf.as_ptr() as *const _) };
+            // `sdc_hci_cmd_le_set_ext_adv_enable` may execute WFE internally, clearing the event register.
+            sev();
             bt_hci::param::Status::from(ret).to_result().map_err(CmdError::Hci)
         }
     }
@@ -1439,6 +1458,8 @@ mod le {
             let mut buf = [0; N];
             unwrap!(cmd.params().write_hci(buf.as_mut_slice()));
             let ret = unsafe { raw::sdc_hci_cmd_le_ext_create_conn(buf.as_ptr() as *const _) };
+            // `sdc_hci_cmd_le_ext_create_conn` may execute WFE internally, clearing the event register.
+            sev();
             bt_hci::param::Status::from(ret).to_result().map_err(CmdError::Hci)
         }
     }
@@ -1477,6 +1498,8 @@ mod le {
             unwrap!(cmd.params().write_hci(buf.as_mut_slice()));
 
             let ret = unsafe { raw::sdc_hci_cmd_le_ext_create_conn_v2(buf.as_ptr() as *const _) };
+            // `sdc_hci_cmd_le_ext_create_conn_v2` may execute WFE internally, clearing the event register.
+            sev();
             bt_hci::param::Status::from(ret).to_result().map_err(CmdError::Hci)
         }
     }
@@ -1514,6 +1537,8 @@ mod le {
 
             let mut out = unsafe { core::mem::zeroed() };
             let ret = unsafe { raw::sdc_hci_cmd_le_set_periodic_adv_response_data(buf.as_ptr() as *const _, &mut out) };
+            // `sdc_hci_cmd_le_set_periodic_adv_response_data` may execute WFE internally, clearing the event register.
+            sev();
             bt_hci::param::Status::from(ret).to_result()?;
 
             // sdc_hci_cmd_le_set_periodic_adv_response_data generates an actual CommandComplete event, so wait for that.
@@ -1534,6 +1559,8 @@ mod le {
 
             let mut out = unsafe { core::mem::zeroed() };
             let ret = unsafe { raw::sdc_hci_cmd_le_set_periodic_sync_subevent(buf.as_ptr() as *const _, &mut out) };
+            // `sdc_hci_cmd_le_set_periodic_sync_subevent` may execute WFE internally, clearing the event register.
+            sev();
 
             bt_hci::param::Status::from(ret).to_result()?;
             Ok(unwrap!(SyncHandle::from_hci_bytes_complete(unsafe {
