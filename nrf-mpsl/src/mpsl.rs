@@ -243,6 +243,19 @@ cfg_if! {
     }
 }
 
+/// Issues a `SEV` instruction on chips where MPSL/SDC runtime calls may execute `WFE` internally.
+///
+/// On nRF52 and nRF54L/nRF54LM, Nordic's prebuilt MPSL/SDC libraries may execute `WFE` internally,
+/// clearing the CPU's event register and risking missed wakeups in `WFE`-based executors.
+/// On nRF53 (`nrf5340-net`) and nRF54H, those runtime wait paths do not execute `WFE`, so this is
+/// a no-op there.
+#[doc(hidden)]
+#[inline(always)]
+pub fn sev() {
+    #[cfg(any(feature = "nrf52", feature = "_nrf54l"))]
+    cortex_m::asm::sev();
+}
+
 /// High priority interrupt handler.
 pub struct HighPrioInterruptHandler;
 
@@ -340,6 +353,10 @@ impl<'d> MultiprotocolServiceLayer<'d> {
         T::unpend();
 
         let ret = unsafe { raw::mpsl_init(&clock_cfg, raw::IRQn_Type::from(T::IRQ.number()), Some(assert_handler)) };
+        // `mpsl_init` may execute WFE while waiting for LFCLK (including on nRF53) or measuring
+        // temperature, clearing the CPU's event register. Issue SEV so WFE-based executors do not
+        // miss a wakeup.
+        cortex_m::asm::sev();
         RetVal::from(ret).to_result()?;
 
         RadioIrq::set_priority(Priority::P0);
@@ -388,6 +405,8 @@ impl<'d> MultiprotocolServiceLayer<'d> {
         poll_fn(|ctx| {
             WAKER.register(ctx.waker());
             unsafe { raw::mpsl_low_priority_process() };
+            // Registered low-priority callbacks may execute WFE internally, clearing the event register.
+            sev();
             Poll::Pending
         })
         .await
@@ -395,12 +414,10 @@ impl<'d> MultiprotocolServiceLayer<'d> {
 
     /// Returns the temperature of the chip.
     pub fn get_temperature(&self) -> temp::Temperature {
-        let temperature = unsafe { raw::mpsl_temperature_get() };
-        // MPSL waits for the measurement with WFE, which consumes an event
-        // that a task wake may have left for the thread executor's WFE: put
-        // it back, or the executor can sleep with work queued.
-        cortex_m::asm::sev();
-        temp::Temperature(temperature)
+        let temp = unsafe { raw::mpsl_temperature_get() };
+        // `mpsl_temperature_get` may execute WFE internally, clearing the event register.
+        sev();
+        temp::Temperature(temp)
     }
 
     /// Requests the high-frequency clock.
@@ -424,6 +441,8 @@ impl<'d> MultiprotocolServiceLayer<'d> {
                 0,
             )
         };
+        // `mpsl_ecb_block_encrypt_extended` may execute WFE internally, clearing the event register.
+        sev();
         Ok(())
     }
 }
