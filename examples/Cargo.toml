@@ -11,10 +11,10 @@ nrf-sdc = { version = "0.4.0", path = "../nrf-sdc", features = ["defmt", "periph
 nrf-mpsl = { version = "0.4.0", path = "../nrf-mpsl", features = ["defmt", "critical-section-impl"] }
 bt-hci = { version = "0.11", default-features = false }
 
-embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread", "defmt", "executor-interrupt"] }
+embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread", "defmt", "executor-interrupt", "unsafe-assume-single-core"] }
 embassy-time = { version = "0.5", features = ["defmt", "defmt-timestamp-uptime"] }
-embassy-nrf = { version = "0.11", features = ["defmt", "time-driver-grtc-cc1", "unstable-pac"] }
-embassy-sync = { version = "0.8", features = ["defmt"] }
+embassy-nrf = { version = "0.11", features = ["defmt", "unstable-pac"] }
+embassy-sync = { version = "0.9", features = ["defmt"] }
 
 chacha20 = { version = "0.9.1", default-features = false }
 rand_core = "0.10"
@@ -53,8 +53,8 @@ nrf54lm20 = [
   "nrf54l"
 ]
 
-nrf52 = []
-nrf54l = []
+nrf52 = ["embassy-nrf/time-driver-rtc1"]
+nrf54l = ["embassy-nrf/time-driver-grtc-cc1"]
 
 [[bin]]
 name = "flash"
