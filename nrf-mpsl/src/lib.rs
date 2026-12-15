@@ -89,6 +89,9 @@ mod mpsl;
 /// Temperature sensor access.
 mod temp;
 
+#[cfg(all(feature = "fem", any(feature = "nrf52", feature = "_nrf54l")))]
+pub mod fem;
+
 #[cfg(feature = "critical-section-impl")]
 mod critical_section_impl;
 

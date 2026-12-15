@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased
+
+- Add support for FEM (Front End Module) configuration.
+
 ## 0.4.0
 
 - Update nrfx to v4.5.0

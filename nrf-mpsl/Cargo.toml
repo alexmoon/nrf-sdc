@@ -39,9 +39,9 @@ _nrf54l = []
 
 critical-section-impl = ["critical-section/restore-state-bool"]
 fem = ["nrf-mpsl-sys/fem"]
-fem-simple-gpio = ["nrf-mpsl-sys/fem-simple-gpio"]
-fem-nrf21540-gpio = ["nrf-mpsl-sys/fem-nrf21540-gpio"]
-fem-nrf21540-gpio-spi = ["nrf-mpsl-sys/fem-nrf21540-gpio-spi"]
+fem-simple-gpio = ["fem", "nrf-mpsl-sys/fem-simple-gpio"]
+fem-nrf21540-gpio = ["fem", "nrf-mpsl-sys/fem-nrf21540-gpio"]
+fem-nrf21540-gpio-spi = ["fem", "nrf-mpsl-sys/fem-nrf21540-gpio-spi"]
 
 [dependencies]
 defmt = { version = "1", optional = true }
@@ -57,4 +57,4 @@ cortex-m = "0.7.7"
 nrf-mpsl-sys = { version = "0.3", path = "../nrf-mpsl-sys" }
 
 embassy-nrf = { version = "0.11", features = ["unstable-pac"]}
-embassy-sync = { version = "0.8" }
+embassy-sync = { version = "0.9" }
